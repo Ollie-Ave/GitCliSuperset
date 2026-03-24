@@ -2,5 +2,5 @@ namespace OllieAve.GitCliSuperset.Console.Interfaces;
 
 public interface ICommitCommand
 {
-    int Commit(bool debug);
+    int Commit(bool debug, bool nonInteractive);
 }
