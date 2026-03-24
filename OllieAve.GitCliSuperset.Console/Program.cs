@@ -16,6 +16,7 @@ public static class Program
     public static int Main(string[] args)
     {
         var debug = args.Contains("--debug");
+        var nonInteractive = args.Contains("--non-interactive");
 
         var appSettings = LoadAppSettingsAsync(debug);
 
@@ -34,7 +35,7 @@ public static class Program
             case "commit":
                 return serviceProvider
                     .GetRequiredService<ICommitCommand>()
-                    .Commit(debug);
+                    .Commit(debug, nonInteractive);
             case "checkout":
                 serviceProvider
                     .GetRequiredService<ICheckoutCommand>()

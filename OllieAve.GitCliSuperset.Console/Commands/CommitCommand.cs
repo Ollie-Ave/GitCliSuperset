@@ -22,7 +22,7 @@ public class CommitCommand : ICommitCommand
         this.openAiService = openAiService;
     }
 
-    public int Commit(bool debug)
+    public int Commit(bool debug, bool nonInteractive)
     {
         if (debug)
         {
@@ -33,68 +33,85 @@ public class CommitCommand : ICommitCommand
             AnsiConsole.WriteLine($"{nameof(options.Model)} - {options.Model}");
         }
 
+        if (nonInteractive)
+        {
+            return CommitNonInteractive();
+        }
+
         int exitCode = 0;
 
         AnsiConsole
             .Status()
             .Start("Thinking...", ctx =>
             {
-                AnsiConsole.MarkupLine("Getting current branch name...");
-                var result = gitService.ExecuteCommand("branch --show-current");
-
-                if (!result.Success)
-                {
-                    AnsiConsole.MarkupLine("[red]Failed to get current branch name[/]");
-                    exitCode = 1;
-                    return;
-                }
-
-                int? jiraNumber = jiraService.ParseJiraNumber(result.Output);
-
-                if (jiraNumber == null)
-                {
-                    AnsiConsole.MarkupLine("[red]Failed to get Jira issue number[/]");
-                    exitCode = 1;
-                    return;
-                }
-
-                AnsiConsole.MarkupLine("Getting Jira issue title...");
-                string? jiraTitle = jiraService.GetJiraIssueTitle(jiraNumber.Value);
-
-                AnsiConsole.MarkupLine("Generating commit message...");
-                var gitDiffResult = gitService.ExecuteCommand("--no-pager diff --staged");
-
-                if (!gitDiffResult.Success)
-                {
-                    AnsiConsole.MarkupLine("[red]Failed to get changes[/]");
-                    exitCode = 1;
-                    return;
-                }
-
-                if (gitDiffResult.Output.Length == 0)
-                {
-                    AnsiConsole.MarkupLine("[red]No staged changes to commit[/]");
-                    exitCode = 1;
-                    return;
-                }
-
-                string commitMessage = openAiService.GenerateCommitMessage(gitDiffResult.Output);
-                string fullCommitMessage = $"{jiraService.GetProjectKey()}-{jiraNumber} - {jiraTitle}\n\n{commitMessage}";
-
-                var commitResult = gitService.ExecuteCommand($"commit -m \"{fullCommitMessage}\"");
-
-                if (!commitResult.Success)
-                {
-                    AnsiConsole.MarkupLine("[red]Failed to commit changes[/]");
-
-                    AnsiConsole.MarkupLine("[red]Error:[/]");
-                    AnsiConsole.WriteLine(commitResult.Error);
-
-                    exitCode = 1;
-                    return;
-                }
+                exitCode = CommitInternal(useMarkup: true);
             });
 
         return exitCode;
+    }
+
+    private int CommitNonInteractive()
+    {
+        return CommitInternal(useMarkup: false);
+    }
+
+    private int CommitInternal(bool useMarkup)
+    {
+        void WriteInfo(string message) =>
+            System.Console.WriteLine(useMarkup ? message : Markup.Remove(message));
+
+        void WriteError(string message) =>
+            System.Console.Error.WriteLine(useMarkup ? message : Markup.Remove(message));
+
+        WriteInfo("Getting current branch name...");
+        var result = gitService.ExecuteCommand("branch --show-current");
+
+        if (!result.Success)
+        {
+            WriteError("[red]Failed to get current branch name[/]");
+            return 1;
+        }
+
+        int? jiraNumber = jiraService.ParseJiraNumber(result.Output);
+
+        if (jiraNumber == null)
+        {
+            WriteError("[red]Failed to get Jira issue number[/]");
+            return 1;
+        }
+
+        WriteInfo("Getting Jira issue title...");
+        string? jiraTitle = jiraService.GetJiraIssueTitle(jiraNumber.Value);
+
+        WriteInfo("Generating commit message...");
+        var gitDiffResult = gitService.ExecuteCommand("--no-pager diff --staged");
+
+        if (!gitDiffResult.Success)
+        {
+            WriteError("[red]Failed to get changes[/]");
+            return 1;
+        }
+
+        if (gitDiffResult.Output.Length == 0)
+        {
+            WriteError("[red]No staged changes to commit[/]");
+            return 1;
+        }
+
+        string commitMessage = openAiService.GenerateCommitMessage(gitDiffResult.Output);
+        string fullCommitMessage = $"{jiraService.GetProjectKey()}-{jiraNumber} - {jiraTitle}\n\n{commitMessage}";
+
+        var commitResult = gitService.ExecuteCommand($"commit -m \"{fullCommitMessage}\"");
+
+        if (!commitResult.Success)
+        {
+            WriteError("[red]Failed to commit changes[/]");
+            WriteError("[red]Error:[/]");
+            System.Console.Error.WriteLine(commitResult.Error);
+            return 1;
+        }
+
+        WriteInfo("Changes committed successfully.");
+        return 0;
     }
 }
