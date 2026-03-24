@@ -13,7 +13,7 @@ namespace OllieAve.GitCliSuperset.Console;
 
 public static class Program
 {
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
         var debug = args.Contains("--debug");
 
@@ -22,7 +22,7 @@ public static class Program
         if (appSettings is null)
         {
             AnsiConsole.MarkupLine("[red]Failed to load app settings[/]");
-            return;
+            return 1;
         }
 
         var serviceProvider = ConfigureServices(appSettings);
@@ -32,10 +32,9 @@ public static class Program
         switch (command)
         {
             case "commit":
-                serviceProvider
+                return serviceProvider
                     .GetRequiredService<ICommitCommand>()
                     .Commit(debug);
-                break;
             case "checkout":
                 serviceProvider
                     .GetRequiredService<ICheckoutCommand>()
@@ -67,6 +66,8 @@ public static class Program
                     .PassThroughToGit(args);
                 break;
         }
+
+        return 0;
     }
 
     private static AppSettings? LoadAppSettingsAsync(bool debug)
