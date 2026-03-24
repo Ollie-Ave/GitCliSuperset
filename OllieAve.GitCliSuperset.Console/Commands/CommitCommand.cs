@@ -22,7 +22,7 @@ public class CommitCommand : ICommitCommand
         this.openAiService = openAiService;
     }
 
-    public void Commit(bool debug)
+    public int Commit(bool debug)
     {
         if (debug)
         {
@@ -32,6 +32,8 @@ public class CommitCommand : ICommitCommand
             AnsiConsole.WriteLine($"{nameof(options.ApiKey)} - {options.ApiKey}");
             AnsiConsole.WriteLine($"{nameof(options.Model)} - {options.Model}");
         }
+
+        int exitCode = 0;
 
         AnsiConsole
             .Status()
@@ -43,6 +45,7 @@ public class CommitCommand : ICommitCommand
                 if (!result.Success)
                 {
                     AnsiConsole.MarkupLine("[red]Failed to get current branch name[/]");
+                    exitCode = 1;
                     return;
                 }
 
@@ -51,6 +54,7 @@ public class CommitCommand : ICommitCommand
                 if (jiraNumber == null)
                 {
                     AnsiConsole.MarkupLine("[red]Failed to get Jira issue number[/]");
+                    exitCode = 1;
                     return;
                 }
 
@@ -63,12 +67,14 @@ public class CommitCommand : ICommitCommand
                 if (!gitDiffResult.Success)
                 {
                     AnsiConsole.MarkupLine("[red]Failed to get changes[/]");
+                    exitCode = 1;
                     return;
                 }
 
                 if (gitDiffResult.Output.Length == 0)
                 {
                     AnsiConsole.MarkupLine("[red]No staged changes to commit[/]");
+                    exitCode = 1;
                     return;
                 }
 
@@ -84,8 +90,11 @@ public class CommitCommand : ICommitCommand
                     AnsiConsole.MarkupLine("[red]Error:[/]");
                     AnsiConsole.WriteLine(commitResult.Error);
 
+                    exitCode = 1;
                     return;
                 }
             });
+
+        return exitCode;
     }
 }
